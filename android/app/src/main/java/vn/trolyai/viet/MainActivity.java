@@ -1,4 +1,4 @@
-package vn.trolyai.viet;
+package com.trolyai.viet;
 
 import com.getcapacitor.BridgeActivity;
 
