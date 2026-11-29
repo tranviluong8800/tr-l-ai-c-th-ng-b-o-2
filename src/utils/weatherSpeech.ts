@@ -1,106 +1,77 @@
-import { WeatherAlertMode, WeatherForecastData, WeatherForecastHour } from "../types/assistant";
+import { AssistantSettings, WeatherForecastData } from "../types/assistant";
 
-export function buildTodayWeatherSpeech(weather: WeatherForecastData): string {
-  const c = weather.current;
-  const tempRounded = Math.round(c.tempC);
-  const humidityRounded = Math.round(c.humidity);
-  const windRounded = Math.round(c.windKmh);
-  const rainRounded = Math.round(c.rainChance);
-
-  return `Thời tiết hiện tại ở ${weather.locationName} đang ${c.condition}, nhiệt độ ${tempRounded} độ, độ ẩm ${humidityRounded} phần trăm, gió ${windRounded} ki lô mét một giờ, khả năng mưa ${rainRounded} phần trăm.`;
-}
-
-export interface WeatherAlertResult {
+export interface WeatherAlertEvaluation {
   shouldAlert: boolean;
-  alertKey: string;
-  spokenText: string;
-  targetHour: number;
-  forecastHour?: WeatherForecastHour;
+  message: string;
 }
 
-export function evaluateOneHourAheadWeatherAlert(
+export function evaluateWeatherAlert(
   weather: WeatherForecastData,
-  mode: WeatherAlertMode,
-  currentHour: number
-): WeatherAlertResult {
-  const nextHour = (currentHour + 1) % 24;
-  const target =
-    weather.hourly.find((h) => h.hour === nextHour) ||
-    weather.hourly[1] ||
-    weather.hourly[0];
-
-  if (!target) {
-    return { shouldAlert: false, alertKey: "", spokenText: "", targetHour: nextHour };
+  mode: AssistantSettings["weatherAlertMode"]
+): WeatherAlertEvaluation {
+  if (mode === "off") {
+    return { shouldAlert: false, message: "" };
   }
 
-  const city = weather.locationName || "khu vực của bạn";
-  const temp = Math.round(target.tempC);
-  const rainPct = Math.round(target.rainChance);
+  const nextSlot = weather.hourly[0];
+  if (!nextSlot) {
+    return { shouldAlert: false, message: "" };
+  }
 
-  if (target.category === "storm") {
+  const condLower = nextSlot.condition.toLowerCase();
+  const hasRainWord =
+    condLower.includes("mưa") ||
+    condLower.includes("giông") ||
+    condLower.includes("dông");
+
+  if (mode === "rain_only") {
+    if (nextSlot.rainChance >= 50 || hasRainWord) {
+      return {
+        shouldAlert: true,
+        message: `Cảnh báo 1 giờ tới tại ${weather.locationName}: khả năng mưa ${nextSlot.rainChance}%, ${nextSlot.condition}, nhiệt độ ${nextSlot.tempC} độ.`,
+      };
+    }
+    return { shouldAlert: false, message: "" };
+  }
+
+  if (mode === "always") {
     return {
       shouldAlert: true,
-      alertKey: `storm-${target.isoTime}`,
-      targetHour: target.hour,
-      forecastHour: target,
-      spokenText: `Trong 1 tiếng nữa, lúc ${target.hour} giờ ở ${city} sẽ có mưa giông, khả năng mưa ${rainPct} phần trăm, bạn nhớ mang theo áo mưa và chú ý an toàn nhé.`,
+      message: `Dự báo 1 giờ tới lúc ${nextSlot.timeLabel} tại ${weather.locationName}: ${nextSlot.condition}, ${nextSlot.tempC} độ, xác suất mưa ${nextSlot.rainChance}%.`,
     };
   }
 
-  if (target.category === "rain" || rainPct >= 50) {
+  // Chế độ "smart"
+  if (hasRainWord || nextSlot.rainChance >= 55) {
     return {
       shouldAlert: true,
-      alertKey: `rain-${target.isoTime}`,
-      targetHour: target.hour,
-      forecastHour: target,
-      spokenText: `Trong 1 tiếng nữa, lúc ${target.hour} giờ ở ${city} sẽ có mưa, bạn nhớ mang theo áo mưa nhé.`,
+      message: `Cảnh báo thời tiết 1 giờ tới tại ${weather.locationName}: ${nextSlot.condition}, khả năng mưa ${nextSlot.rainChance}%, nhiệt độ ${nextSlot.tempC} độ. Anh nhớ mang áo mưa nhé.`,
     };
   }
 
-  if (mode === "all_changes" && (target.category === "hot" || temp >= 35)) {
+  if (nextSlot.tempC >= 35 || weather.current.tempC >= 35) {
     return {
       shouldAlert: true,
-      alertKey: `hot-${target.isoTime}`,
-      targetHour: target.hour,
-      forecastHour: target,
-      spokenText: `Trong 1 tiếng nữa, lúc ${target.hour} giờ ở ${city} trời sẽ nắng gắt ${temp} độ, bạn nhớ che nắng và uống đủ nước nhé.`,
+      message: `Cảnh báo nắng nóng 1 giờ tới tại ${weather.locationName}: nhiệt độ khoảng ${nextSlot.tempC} độ, trời ${nextSlot.condition}.`,
     };
   }
 
-  if (mode === "all_changes" && (target.category === "cold" || temp <= 18)) {
-    return {
-      shouldAlert: true,
-      alertKey: `cold-${target.isoTime}`,
-      targetHour: target.hour,
-      forecastHour: target,
-      spokenText: `Trong 1 tiếng nữa, lúc ${target.hour} giờ ở ${city} trời sẽ chuyển lạnh ${temp} độ, bạn nhớ mặc thêm áo ấm nhé.`,
-    };
-  }
-
-  return {
-    shouldAlert: false,
-    alertKey: "",
-    spokenText: "",
-    targetHour: target.hour,
-    forecastHour: target,
-  };
+  return { shouldAlert: false, message: "" };
 }
 
-export function buildSimulatedWeatherScenario(
-  scenario: "rain" | "hot" | "cold" | "storm",
-  locationName: string,
-  currentHour: number
+export function buildWeatherSpeech(
+  weather: WeatherForecastData,
+  nextHourOnly = false
 ): string {
-  const nextHour = (currentHour + 1) % 24;
-  const city = locationName || "Hồ Chí Minh";
-  switch (scenario) {
-    case "rain":
-      return `Trong 1 tiếng nữa, lúc ${nextHour} giờ ở ${city} sẽ có mưa, bạn nhớ mang theo áo mưa nhé.`;
-    case "storm":
-      return `Trong 1 tiếng nữa, lúc ${nextHour} giờ ở ${city} sẽ có mưa giông và gió mạnh, bạn nhớ mang theo áo mưa và tìm chỗ trú an toàn nhé.`;
-    case "hot":
-      return `Trong 1 tiếng nữa, lúc ${nextHour} giờ ở ${city} trời sẽ nắng gắt 36 độ, bạn nhớ đội mũ và uống nhiều nước nhé.`;
-    case "cold":
-      return `Trong 1 tiếng nữa, lúc ${nextHour} giờ ở ${city} trời sẽ chuyển lạnh 17 độ, bạn nhớ mặc thêm áo ấm nhé.`;
+  const nextSlot = weather.hourly[0];
+
+  if (nextHourOnly && nextSlot) {
+    return `1 giờ tới lúc ${nextSlot.timeLabel} tại ${weather.locationName}: ${nextSlot.condition}, nhiệt độ ${nextSlot.tempC} độ, khả năng mưa ${nextSlot.rainChance}%.`;
   }
+
+  const nextPart = nextSlot
+    ? ` 1 giờ tới lúc ${nextSlot.timeLabel} dự báo ${nextSlot.condition}, ${nextSlot.tempC} độ, mưa ${nextSlot.rainChance}%.`
+    : "";
+
+  return `Thời tiết hiện tại ở ${weather.locationName}: ${weather.current.tempC} độ, ${weather.current.condition}, độ ẩm ${weather.current.humidity}%, gió ${weather.current.windKmh} km/h.${nextPart}`;
 }
