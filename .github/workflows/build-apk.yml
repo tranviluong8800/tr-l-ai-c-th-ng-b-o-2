@@ -44,53 +44,7 @@ jobs:
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
           if [ -f "$MANIFEST" ]; then
-            if ! grep -q 'xmlns:android="http://schemas.android.com/apk/res/android"' "$MANIFEST"; then
-              python3 - <<'EOF'
-from pathlib import Path
-import re
-
-p = Path("android/app/src/main/AndroidManifest.xml")
-content = p.read_text(encoding="utf-8", errors="ignore")
-
-if "<manifest" not in content:
-    fixed = '''<?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-
-    <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-
-    <application
-        android:allowBackup="true"
-        android:icon="@mipmap/ic_launcher"
-        android:label="@string/app_name"
-        android:roundIcon="@mipmap/ic_launcher_round"
-        android:supportsRtl="true"
-        android:theme="@style/AppTheme">
-        <activity
-            android:exported="true"
-            android:launchMode="singleTask"
-            android:name=".MainActivity"
-            android:theme="@style/AppTheme.NoActionBarLaunch">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
-    </application>
-</manifest>
-'''
-    p.write_text(fixed, encoding="utf-8")
-else:
-    content = re.sub(
-        r'<manifest(?![^>]*xmlns:android=)',
-        '<manifest xmlns:android="http://schemas.android.com/apk/res/android"',
-        content,
-        count=1,
-    )
-    p.write_text(content, encoding="utf-8")
-EOF
-            fi
+            python3 -c 'import pathlib, re; p = pathlib.Path("android/app/src/main/AndroidManifest.xml"); s = p.read_text(encoding="utf-8", errors="ignore"); s = re.sub(r"<manifest(?![^>]*xmlns:android=)", "<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\"", s, count=1); p.write_text(s, encoding="utf-8")'
           fi
 
       - name: Update Android SDK and AGP versions for SDK 36
