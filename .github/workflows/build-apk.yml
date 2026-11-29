@@ -57,12 +57,16 @@ jobs:
             sed -i 's/gradle-[0-9.]*-all.zip/gradle-8.11.1-all.zip/g' android/gradle/wrapper/gradle-wrapper.properties
           fi
 
+      - name: Inspect AndroidManifest.xml if needed
+        run: |
+          nl -ba android/app/src/main/AndroidManifest.xml || true
+
       - name: Grant execute permission to gradlew
         run: chmod +x android/gradlew
 
       - name: Assemble debug APK
         working-directory: android
-        run: ./gradlew assembleDebug
+        run: ./gradlew assembleDebug --stacktrace
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
