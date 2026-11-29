@@ -61,4 +61,28 @@ export const StatusOrb: React.FC<StatusOrbProps> = ({
         <div className="relative z-10 flex items-center justify-center gap-1.5">
           {[0, 1, 2, 3].map((bar) => (
             <span
-              
+              key={bar}
+              className={`w-1.5 rounded-full bg-white transition-all duration-200 ${
+                isListening || isSpeaking
+                  ? "animate-bounce h-8"
+                  : isProcessing
+                  ? "h-5 opacity-90"
+                  : "h-3.5 opacity-80"
+              }`}
+              style={{
+                animationDelay: `${bar * 110}ms`,
+              }}
+            />
+          ))}
+        </div>
+      </button>
+
+      <p className="mt-3 text-sm font-medium text-slate-200">{label}</p>
+      <p className="mt-0.5 text-xs text-slate-400">
+        {isSpeaking
+          ? "Chạm lần nữa để dừng đọc"
+          : `Từ khóa đánh thức: "Hey ${assistantName}" hoặc "Aura"`}
+      </p>
+    </div>
+  );
+};
