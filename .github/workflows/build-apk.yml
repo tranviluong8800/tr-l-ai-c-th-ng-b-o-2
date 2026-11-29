@@ -30,6 +30,9 @@ jobs:
       - name: Build web app
         run: npm run build
 
+      - name: Remove capacitor.config.ts if exists
+        run: rm -f capacitor.config.ts capacitor.config.mts capacitor.config.cts
+
       - name: Sync Capacitor Android
         run: npx cap sync android
 
