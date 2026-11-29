@@ -36,9 +36,9 @@ jobs:
       - name: Add or sync Capacitor Android platform
         run: |
           if [ ! -d "android" ]; then
-            npx cap add android
+            npx --yes @capacitor/cli@8 add android
           fi
-          npx cap sync android
+          npx --yes @capacitor/cli@8 sync android
 
       - name: Grant execute permission to gradlew
         run: chmod +x android/gradlew
@@ -52,4 +52,3 @@ jobs:
         with:
           name: aura-ai-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
-          
