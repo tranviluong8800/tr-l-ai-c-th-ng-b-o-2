@@ -1,0 +1,6 @@
+// THIS FILE IS GENERATED EACH TIME "capacitor update" IS RUN
+ext {
+    cdvMinSdkVersion = 22
+    cdvCompileSdkVersion = 34
+    cdvTargetSdkVersion = 34
+}
